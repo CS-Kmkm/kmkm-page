@@ -180,7 +180,11 @@ function mapEventCategoryToUpdateCategory(eventCategory: EventCategory): UpdateI
 }
 
 function getPublicationEventLabel(publications: PublicationEntry[]): string {
-  return publications.some(isPublicationAwaitingPresentation) ? '論文発表予定' : '論文発表';
+  // A journal article is published in an issue rather than presented at a venue.
+  const label = publications.every(publication => publication.publicationType === 'journal')
+    ? '論文掲載'
+    : '論文発表';
+  return publications.some(isPublicationAwaitingPresentation) ? `${label}予定` : label;
 }
 
 function getPublicationRoleDescription(publication: PublicationEntry): string {

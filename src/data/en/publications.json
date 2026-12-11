@@ -10,6 +10,12 @@
       "authors": ["Ryoma Okada", "Koshi Motegi", "Shigeki Matsubara"],
       "venue": "AXIES 2026 Annual Conference, December 2026"
     },
+    "pub-012": {
+      "title": "Metadata Generation for Research Data Using Generative AI and Registration in an Institutional Repository",
+      "authors": ["Yu Watanabe", "Koshi Motegi", "Shigeki Matsubara"],
+      "venue": "Journal for Academic Computing and Networking, Vol. 30, No. 1, pp. 135–142, December 2026",
+      "shortVenue": "Journal for Academic Computing and Networking"
+    },
     "pub-009": {
       "title": "What, Why, and How Research Data Are Cited? Investigating Research Data Citation Practices Across Time and Domains",
       "venue": "The 28th International Conference on Asia-Pacific Digital Libraries (ICADL 2026), December 2026",
