@@ -263,6 +263,28 @@ describe('buildPublicationsSchema', () => {
     expect(article).not.toHaveProperty('publication');
   });
 
+  it('names the periodical without the issue and page details of the venue string', async () => {
+    const { buildPublicationsSchema } = await loadModule(SITE_URL);
+    const journalArticle: PublicationEntry = {
+      id: 'pub-journal-issue',
+      title: 'A journal paper',
+      authors: ['Koshi Motegi'],
+      venue: 'Journal of Testing, Vol. 1, No. 2, pp. 3–4, 2026.01',
+      shortVenue: 'Journal of Testing',
+      year: 2026,
+      displayDate: '2026-01-01',
+      date: '2026-01-15',
+      isFirstAuthor: true,
+      isPeerReviewed: true,
+      publicationType: 'journal',
+      conferenceScope: 'domestic',
+    };
+
+    const [article] = buildPublicationsSchema([journalArticle])['@graph'];
+
+    expect(article.isPartOf).toEqual({ '@type': 'Periodical', name: 'Journal of Testing' });
+  });
+
   it('drops the whitespace variant of the owner name when linking the author entity', async () => {
     const { buildPublicationsSchema } = await loadModule(SITE_URL);
     const publications = await loadPublications('ja');

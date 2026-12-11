@@ -240,7 +240,7 @@ function buildScholarlyArticleSchema(publication: PublicationEntry): ScholarlyAr
         }
       : {}),
     ...(publication.publicationType === 'journal'
-      ? { isPartOf: { '@type': 'Periodical' as const, name: publication.venue } }
+      ? { isPartOf: { '@type': 'Periodical' as const, name: publication.shortVenue ?? publication.venue } }
       : {}),
     ...(publication.awards && publication.awards.length > 0
       ? { award: publication.awards.map(award => award.title) }
