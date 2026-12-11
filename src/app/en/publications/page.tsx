@@ -6,9 +6,9 @@ import StructuredData, { buildPublicationsSchema } from '@/components/common/Str
 import { getLocalizedPublications } from '@/data/localized';
 import { generatePageMetadata } from '@/lib/metadata';
 
-// Date-dependent content (upcoming/presented status, displayDate filtering) must not
-// stay frozen at build time; regenerate periodically like the career pages.
-export const revalidate = 60;
+// Date-dependent content (upcoming/presented status, displayDate filtering) changes
+// at most once a day, so regenerate daily instead of staying frozen at build time.
+export const revalidate = 86400;
 
 export const metadata = generatePageMetadata({
   locale: 'en',
