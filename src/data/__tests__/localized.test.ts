@@ -15,6 +15,7 @@ import {
   getLocalizedPublications,
   getLocalizedTechExperience,
   getLocalizedUpdates,
+  toEnglishSourceUrl,
 } from '../localized';
 import publicationsEnglishJson from '../en/publications.json';
 
@@ -80,8 +81,14 @@ describe('localized portfolio data', () => {
       .toEqual(getProfile().socialLinks.map(({ id, url }) => ({ id, url })));
     expect(getLocalizedCareerEntries('en').map(({ startDate, endDate, displayDate }) => ({ startDate, endDate, displayDate })))
       .toEqual(getCareerEntries().map(({ startDate, endDate, displayDate }) => ({ startDate, endDate, displayDate })));
+    // Source URLs are shared across locales; only J-STAGE's language suffix switches.
     expect(getLocalizedPublications('en').map(({ date, displayDate, doi, url }) => ({ date, displayDate, doi, url })))
-      .toEqual(visiblePublications.map(({ date, displayDate, doi, url }) => ({ date, displayDate, doi, url })));
+      .toEqual(visiblePublications.map(({ date, displayDate, doi, url }) => ({
+        date,
+        displayDate,
+        doi,
+        url: url && toEnglishSourceUrl(url),
+      })));
     expect(getLocalizedProjectDetails('en').map(({ date, displayDate, url, githubUrl }) => ({ date, displayDate, url, githubUrl })))
       .toEqual(getProjectDetails().map(({ date, displayDate, url, githubUrl }) => ({ date, displayDate, url, githubUrl })));
     expect(englishEvents.map(({ date, displayDate, relatedLinks }) => ({ date, displayDate, relatedLinks })))
@@ -121,7 +128,7 @@ describe('localized portfolio data', () => {
         && publication.hasOfficialEnglishTitle !== true)
       .map(publication => publication.id);
 
-    expect(englishIds).toEqual(['pub-011', 'pub-010', 'pub-009', 'pub-008', 'pub-007', 'pub-006', 'pub-001', 'pub-003']);
+    expect(englishIds).toEqual(['pub-011', 'pub-010', 'pub-012', 'pub-009', 'pub-008', 'pub-007', 'pub-006', 'pub-001', 'pub-003']);
     expect(hiddenIds).toEqual(['pub-002', 'pub-004', 'pub-005']);
     hiddenIds.forEach(hiddenId => expect(englishIds).not.toContain(hiddenId));
   });
@@ -151,6 +158,37 @@ describe('localized portfolio data', () => {
     expect(axies).not.toHaveProperty('abstract');
     expect(getPublications().find(publication => publication.id === 'pub-003')?.abstract)
       .toMatch(japanesePattern);
+  });
+
+  it('links each locale to the J-STAGE page in its own language for the JACN paper', () => {
+    const japanese = getLocalizedPublications('ja').find(publication => publication.id === 'pub-012');
+    const english = getLocalizedPublications('en').find(publication => publication.id === 'pub-012');
+
+    expect(japanese?.title).toBe('生成AIを用いた研究データのメタデータ生成と機関リポジトリへの登録');
+    expect(japanese?.url).toMatch(/\/_article\/-char\/ja$/);
+    expect(english?.title).toBe(
+      'Metadata Generation for Research Data Using Generative AI and Registration in an Institutional Repository',
+    );
+    expect(english?.url).toMatch(/\/_article\/-char\/en$/);
+    expect(getLocalizedEvents('en').find(event => event.id === 'pub-pub-012')?.publicationLinks)
+      .toEqual([{ title: english?.title, url: english?.url }]);
+
+    expect(english?.venue).not.toMatch(japanesePattern);
+    // J-STAGE offers no English abstract for this paper.
+    expect(english).not.toHaveProperty('abstract');
+  });
+
+  it('links the English site to the English J-STAGE page for every J-STAGE paper and award', () => {
+    expect(toEnglishSourceUrl('https://www.jstage.jst.go.jp/article/axies/2025/0/2025_702/_article/-char/ja'))
+      .toBe('https://www.jstage.jst.go.jp/article/axies/2025/0/2025_702/_article/-char/en');
+    expect(toEnglishSourceUrl('https://dl.acm.org/doi/10.1145/3805696.3846499'))
+      .toBe('https://dl.acm.org/doi/10.1145/3805696.3846499');
+
+    const englishLinks = getLocalizedEvents('en').flatMap(event => event.publicationLinks ?? []);
+    expect(englishLinks.filter(link => link.url.includes('jstage')).length).toBeGreaterThan(0);
+    englishLinks
+      .filter(link => link.url.includes('jstage'))
+      .forEach(link => expect(link.url).toMatch(/\/-char\/en$/));
   });
 
   it('translates the tags derived from the project technology labels', () => {

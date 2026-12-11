@@ -75,6 +75,15 @@ export function getLocalizedCareerEntries(locale: ContentLocale): CareerEntry[] 
 // an untranslated field would render Japanese text on an English page.
 const translatedOnlyPublicationFields = ['abstract', 'memo', 'shortVenue', 'imageAlt'] as const;
 
+// J-STAGE serves every article page in both languages under the same path, differing only in
+// the `-char/<lang>` suffix. The source URL stays the canonical cross-reference; the English
+// site only switches that suffix so it links to the English rendering of the same article.
+const jstageArticlePattern = /^(https:\/\/www\.jstage\.jst\.go\.jp\/article\/.+\/-char\/)ja$/;
+
+export function toEnglishSourceUrl(url: string): string {
+  return url.replace(jstageArticlePattern, '$1en');
+}
+
 export function getLocalizedPublications(locale: ContentLocale): PublicationEntry[] {
   const publications = getPublications();
   if (locale === 'ja') return publications;
@@ -97,6 +106,9 @@ export function getLocalizedPublications(locale: ContentLocale): PublicationEntr
           delete localized[field];
         }
       });
+      if (localized.url) {
+        localized.url = toEnglishSourceUrl(localized.url);
+      }
 
       return localized;
     });
@@ -212,7 +224,10 @@ function localizeAwardEvent(event: EventEntry): EventEntry {
     title: award.title,
     description: award.description ?? `“${publication.title}” received ${award.title}.`,
     location: award.organization ?? publication.venue,
-    publicationLinks: event.publicationLinks?.map(link => ({ ...link, title: publication.title })),
+    publicationLinks: event.publicationLinks?.map(link => ({
+      title: publication.title,
+      url: toEnglishSourceUrl(link.url),
+    })),
   };
 }
 
