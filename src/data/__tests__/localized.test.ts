@@ -178,6 +178,14 @@ describe('localized portfolio data', () => {
     expect(english).not.toHaveProperty('abstract');
   });
 
+  it('labels a journal article as a publication rather than a presentation', () => {
+    expect(getEvents().find(event => event.id === 'pub-pub-012')?.title)
+      .toBe('学術情報処理研究 論文掲載');
+    const english = getLocalizedEvents('en').find(event => event.id === 'pub-pub-012');
+    expect(english?.title).toBe('Journal for Academic Computing and Networking — Publication');
+    expect(english?.description).toMatch(/^Co-authored “Metadata Generation/);
+  });
+
   it('links the English site to the English J-STAGE page for every J-STAGE paper and award', () => {
     expect(toEnglishSourceUrl('https://www.jstage.jst.go.jp/article/axies/2025/0/2025_702/_article/-char/ja'))
       .toBe('https://www.jstage.jst.go.jp/article/axies/2025/0/2025_702/_article/-char/en');

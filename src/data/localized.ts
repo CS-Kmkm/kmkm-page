@@ -187,12 +187,15 @@ function localizePublicationEvent(event: EventEntry): EventEntry {
   const firstAuthor = publications.filter(publication => publication.isFirstAuthor);
   const coAuthor = publications.filter(publication => !publication.isFirstAuthor);
   const venue = publications[0].shortVenue ?? publications[0].venue;
-  const label = isUpcoming ? 'Upcoming presentation' : 'Presentation';
+  const isJournal = publications.every(publication => publication.publicationType === 'journal');
+  const label = isJournal
+    ? (isUpcoming ? 'Upcoming publication' : 'Publication')
+    : (isUpcoming ? 'Upcoming presentation' : 'Presentation');
   const title = publications.length === 1
     ? `${venue} — ${label}`
     : `${venue} — ${label} (${publications.length} papers)`;
   const description = publications.length === 1
-    ? `${isUpcoming ? 'Scheduled to present' : publications[0].isFirstAuthor ? 'Presented' : 'Co-authored'} “${publications[0].title}”${publications[0].isFirstAuthor ? ' as first author' : ''}.`
+    ? `${isUpcoming ? (isJournal ? 'Scheduled to publish' : 'Scheduled to present') : publications[0].isFirstAuthor ? (isJournal ? 'Published' : 'Presented') : 'Co-authored'} “${publications[0].title}”${publications[0].isFirstAuthor ? ' as first author' : ''}.`
     : [
         `${isUpcoming ? 'Scheduled to present' : 'Presented'} ${publications.length} papers (${firstAuthor.length} first-author, ${coAuthor.length} co-authored).`,
         firstAuthor.length > 0 ? `First author: ${firstAuthor.map(item => item.title).join('; ')}` : '',
