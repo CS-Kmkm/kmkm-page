@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EventCategory, type EventEntry } from '@/types';
-import { filterEvents, getEvents, validateDataIntegrity } from '../index';
+import { filterEvents, getEvents, getTimelineEvents, validateDataIntegrity } from '../index';
 
 const event = (overrides: Partial<EventEntry>): EventEntry => ({
   id: 'event',
@@ -31,6 +31,45 @@ describe('data filtering', () => {
     const awardEvent = getEvents().find(item => item.id === 'award-pub-003-0');
 
     expect(awardEvent?.relatedLinks).toEqual(['https://axies.jp/news/6554/']);
+  });
+
+  describe('publication presentation status', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it.each([
+      ['pub-group-pub-010-pub-011', '2026-12-09T12:00:00+09:00', '2026-12-10T00:00:00+09:00'],
+      ['pub-group-pub-008-pub-009', '2026-12-03T12:00:00+09:00', '2026-12-04T00:00:00+09:00'],
+    ])('switches %s from upcoming to presented after its date', (id, beforeOrOn, after) => {
+      vi.useFakeTimers();
+
+      vi.setSystemTime(new Date(beforeOrOn));
+      const upcoming = getEvents().find(item => item.id === id);
+      expect(upcoming?.title).toContain('論文発表予定');
+      expect(upcoming?.description).toContain('発表予定');
+
+      vi.setSystemTime(new Date(after));
+      const presented = getEvents().find(item => item.id === id);
+      expect(presented?.title).not.toContain('予定');
+      expect(presented?.description).not.toContain('予定');
+    });
+
+    it('drops the scheduled wording from per-paper descriptions after the date', () => {
+      vi.useFakeTimers();
+
+      vi.setSystemTime(new Date('2026-12-09T12:00:00+09:00'));
+      const upcoming = getTimelineEvents().find(item => item.id === 'timeline-pub-pub-011');
+      expect(upcoming?.title).toContain('論文発表予定');
+      expect(upcoming?.description).toContain('発表予定');
+
+      vi.setSystemTime(new Date('2026-12-10T00:00:00+09:00'));
+      const presented = getTimelineEvents().find(item => item.id === 'timeline-pub-pub-011');
+      expect(presented?.title).not.toContain('予定');
+      expect(presented?.description).toBe(
+        '学内文書群を活用した生成AIによる研究データ管理ガイドラインの生成を第一著者として発表',
+      );
+    });
   });
 
   it.each([
