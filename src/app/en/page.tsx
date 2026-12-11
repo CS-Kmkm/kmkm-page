@@ -2,6 +2,10 @@ import PageLayout from '@/components/layout/PageLayout';
 import { HeroSection, UpdatesSection } from '@/components/home';
 import { getLocalizedProfile, getLocalizedUpdates } from '@/data/localized';
 
+// Date-dependent content (upcoming/presented status, displayDate filtering) must not
+// stay frozen at build time; regenerate periodically like the career pages.
+export const revalidate = 60;
+
 export default function EnglishHome() {
   const profile = getLocalizedProfile('en');
   const updates = getLocalizedUpdates('en');

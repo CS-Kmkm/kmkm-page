@@ -3,6 +3,10 @@ import PageLayout from '@/components/layout/PageLayout';
 import { HeroSection, UpdatesSection } from '@/components/home';
 import { generatePageMetadata } from '@/lib/metadata';
 
+// Date-dependent content (upcoming/presented status, displayDate filtering) must not
+// stay frozen at build time; regenerate periodically like the career pages.
+export const revalidate = 60;
+
 export const metadata = generatePageMetadata();
 
 export default function Home() {

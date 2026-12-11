@@ -7,4 +7,8 @@ export const metadata = generatePageMetadata({
   keywords: ['論文', '発表', '研究', '国外', 'ジャーナル'],
 });
 
+// Date-dependent content (upcoming/presented status, displayDate filtering) must not
+// stay frozen at build time; regenerate periodically like the career pages.
+export const revalidate = 60;
+
 export { default } from '@/app/publications/page';
