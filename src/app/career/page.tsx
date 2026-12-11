@@ -6,7 +6,7 @@ import CareerPageClient from './CareerPageClient';
 
 const PAGE_TITLE = '経歴';
 
-export const revalidate = 60;
+export const revalidate = 86400;
 
 export default function CareerPage() {
   const careerEntries = getCareerEntries() as ExtendedCareerEntry[];

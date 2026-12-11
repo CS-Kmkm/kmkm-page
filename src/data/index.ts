@@ -184,7 +184,9 @@ function getPublicationEventLabel(publications: PublicationEntry[]): string {
 }
 
 function getPublicationRoleDescription(publication: PublicationEntry): string {
-  if (publication.toBeAppear === true) {
+  // Use the same date-based judgment as the event title; `toBeAppear` alone
+  // only controls visibility and stays true after the presentation date.
+  if (isPublicationAwaitingPresentation(publication)) {
     return publication.isFirstAuthor
       ? `${publication.title}を第一著者として発表予定`
       : `${publication.title}を共著者として発表予定`;
