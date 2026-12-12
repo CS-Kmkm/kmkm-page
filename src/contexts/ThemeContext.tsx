@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { 
   Theme, 
   ResolvedTheme, 
@@ -52,9 +52,17 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({
   const [theme, setThemeState] = useState<Theme>(defaultTheme);
   const [systemPreference, setSystemPreference] = useState<ResolvedTheme>('light');
   const [isLoading, setIsLoading] = useState(true);
+  const lastAppliedThemeRef = useRef<ResolvedTheme | null>(null);
+
+  const applyThemeToDocument = useCallback((nextResolvedTheme: ResolvedTheme) => {
+    if (lastAppliedThemeRef.current === nextResolvedTheme) return;
+    lastAppliedThemeRef.current = nextResolvedTheme;
+    applyCSSVariables(nextResolvedTheme);
+    document.documentElement.classList.toggle('dark', nextResolvedTheme === 'dark');
+  }, []);
 
   // Compute resolved theme based on current theme and system preference
-  const resolvedTheme = React.useMemo(() => {
+  const resolvedTheme = useMemo(() => {
     if (theme === 'system') {
       return systemPreference;
     }
@@ -62,51 +70,42 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({
   }, [theme, systemPreference]);
 
   /**
-   * Initialize theme on component mount
+   * Initialize theme on component mount and apply DOM updates immediately
    */
   useEffect(() => {
     const initializeTheme = () => {
+      let initialTheme: Theme = defaultTheme;
+      let systemPref: ResolvedTheme = 'light';
       try {
-        // Get system preference
-        const systemPref = getSystemPreference();
+        systemPref = getSystemPreference();
         setSystemPreference(systemPref);
 
-        // Try to load stored preference
         const storedTheme = getStoredThemePreference();
-        
-        if (storedTheme) {
-          setThemeState(storedTheme);
-        } else {
-          // Use default theme if no stored preference
-          setThemeState(defaultTheme);
-        }
+        initialTheme = storedTheme ?? defaultTheme;
+        setThemeState(initialTheme);
       } catch (error) {
         console.warn('Failed to initialize theme:', error);
-        setThemeState('light'); // Fallback to light theme
+        initialTheme = 'light';
+        setThemeState('light');
       } finally {
+        const initialResolved: ResolvedTheme =
+          initialTheme === 'system' ? systemPref : initialTheme;
+        applyThemeToDocument(initialResolved);
         setIsLoading(false);
       }
     };
 
     initializeTheme();
-  }, [defaultTheme]);
+  }, [defaultTheme, applyThemeToDocument]);
 
   /**
-   * Apply CSS variables when resolved theme changes
+   * Apply CSS variables when resolved theme changes after initialization
    */
   useEffect(() => {
     if (!isLoading) {
-      applyCSSVariables(resolvedTheme);
-      
-      // Update document class for Tailwind dark mode
-      const root = document.documentElement;
-      if (resolvedTheme === 'dark') {
-        root.classList.add('dark');
-      } else {
-        root.classList.remove('dark');
-      }
+      applyThemeToDocument(resolvedTheme);
     }
-  }, [resolvedTheme, isLoading]);
+  }, [resolvedTheme, isLoading, applyThemeToDocument]);
 
   /**
    * Listen for system preference changes
@@ -145,14 +144,14 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({
   /**
    * Context value
    */
-  const contextValue: ThemeContextType = {
+  const contextValue = useMemo<ThemeContextType>(() => ({
     theme,
     resolvedTheme,
     setTheme,
     toggleTheme,
     systemPreference,
     isLoading,
-  };
+  }), [theme, resolvedTheme, setTheme, toggleTheme, systemPreference, isLoading]);
 
   return (
     <ThemeContext.Provider value={contextValue}>

@@ -149,12 +149,12 @@ describe('PublicationList', () => {
     expect(screen.queryByRole('button', { name: '国外' })).not.toBeInTheDocument()
   })
 
-  it('removes modal badges while preserving the award source link', () => {
+  it('removes modal badges while preserving the award source link', async () => {
     render(<PublicationList publications={mockPublications} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Test Publication 1の詳細を表示' }))
 
-    const dialog = screen.getByRole('dialog')
+    const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('Abstract', { selector: 'summary' })).toBeInTheDocument()
     expect(within(dialog).queryByText(/Abstract \((Overview|概要)\)/)).not.toBeInTheDocument()
     expect(dialog).not.toHaveTextContent('第一著者')

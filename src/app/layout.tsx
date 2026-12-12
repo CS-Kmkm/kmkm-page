@@ -8,6 +8,11 @@ import { ThemeProvider } from "@/contexts/ThemeContext";
 import { LocaleHtml } from "@/lib/i18n";
 import { siteConfig } from "@/lib/site";
 import { validateAnalyticsConfig } from '@/lib/securityHeaders';
+import { themeConfig } from '@/lib/theme';
+
+// Mirrors getStoredThemePreference/validateStoredPreference so the pre-paint
+// class always matches what ThemeProvider resolves on mount.
+const themeInitScript = `(function(){try{var t=null;try{var p=JSON.parse(localStorage.getItem(${JSON.stringify(themeConfig.storageKey)}));if(p&&typeof p.timestamp==='number'&&typeof p.version==='string'&&(p.theme==='light'||p.theme==='dark'||p.theme==='system')){t=p.theme;}}catch(e){}var d=t==='dark'||(t!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);document.documentElement.style.colorScheme=d?'dark':'light';}catch(e){}})();`;
 
 // Optimize font loading with display swap and preload
 const inter = Inter({
@@ -42,6 +47,10 @@ export default function RootLayout({
   const { gaId } = validateAnalyticsConfig(process.env.NEXT_PUBLIC_GA_ID);
   return (
     <LocaleHtml className={inter.variable}>
+      <head>
+        {/* Apply the stored or system theme before first paint to avoid a dark-mode flash */}
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
       <body className={`font-sans antialiased bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 transition-colors duration-200`}>
         {/* Site-wide schema.org identity, shared by both locale trees */}
         <StructuredData data={buildPersonSchema()} />

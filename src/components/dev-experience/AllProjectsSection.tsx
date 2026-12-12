@@ -43,7 +43,7 @@ const AllProjectsSection: React.FC<AllProjectsSectionProps> = ({
         aria-label={messages.allProjectsList}
       >
         {projects.map((project) => (
-          <div key={project.id} role="listitem">
+          <div key={project.id} role="listitem" className="cv-auto">
             <ProjectListItem
               project={project}
               technologyCategories={technologyCategories}

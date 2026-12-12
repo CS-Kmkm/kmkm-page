@@ -338,6 +338,12 @@ function formatDateRangeLabel(startDate: string, endDate: string | null, current
   return `${startStr}-${formatYearMonth(endDate)}`;
 }
 
+function cancelPendingFrame(frameRef: { current: number | null }) {
+  if (frameRef.current === null) return;
+  window.cancelAnimationFrame(frameRef.current);
+  frameRef.current = null;
+}
+
 function truncateText(text: string, maxLength: number): string {
   if (text.length <= maxLength) {
     return text;
@@ -364,6 +370,8 @@ export default function GitCommitLogTimeline({
   const [selectedEvent, setSelectedEvent] = useState<TimelineEventEntry | null>(null);
   const [selectedCareer, setSelectedCareer] = useState<ExtendedCareerEntry | null>(null);
   const [hoveredRowIndex, setHoveredRowIndex] = useState<number | null>(null);
+  const hoverFrameRef = useRef<number | null>(null);
+  const pendingHoverYRef = useRef(0);
 
   const processedEntries = useMemo(
     () => processEntries(entries),
@@ -455,52 +463,68 @@ export default function GitCommitLogTimeline({
   }, [processedEntries, rows]);
 
   useEffect(() => {
-    const clearRowHover = () => setHoveredRowIndex(null);
+    const clearRowHover = () => {
+      cancelPendingFrame(hoverFrameRef);
+      setHoveredRowIndex((prev) => (prev === null ? prev : null));
+    };
+    const setWidth = (next: number) => setContainerWidth((prev) => (prev === next ? prev : next));
+    const setRowHeight = (next: number) => setResolvedRowHeight((prev) => (prev === next ? prev : next));
     const updateLayoutMetrics = () => {
       clearRowHover();
       if (!containerRef.current) {
-        setContainerWidth(0);
-        setResolvedRowHeight(rowHeight);
+        setWidth(0);
+        setRowHeight(rowHeight);
         return;
       }
 
       const rect = containerRef.current.getBoundingClientRect();
-      setContainerWidth(rect.width);
+      setWidth(rect.width);
 
       if (!fitToViewport || rows.length === 0) {
-        setResolvedRowHeight(rowHeight);
+        setRowHeight(rowHeight);
         return;
       }
 
       const footerHeight = document.querySelector('footer')?.getBoundingClientRect().height ?? 0;
       const availableHeight = window.innerHeight - rect.top - footerHeight - viewportBottomOffset;
       if (availableHeight <= 0) {
-        setResolvedRowHeight(rowHeight);
+        setRowHeight(rowHeight);
         return;
       }
 
       const fittedHeight = Math.floor(availableHeight / rows.length);
-      setResolvedRowHeight(Math.max(MIN_FIT_ROW_HEIGHT, fittedHeight));
+      setRowHeight(Math.max(MIN_FIT_ROW_HEIGHT, fittedHeight));
+    };
+
+    // Window resize and ResizeObserver often fire together; measure once per frame.
+    let layoutFrameId: number | null = null;
+    const scheduleLayoutMetrics = () => {
+      if (layoutFrameId !== null) return;
+      layoutFrameId = window.requestAnimationFrame(() => {
+        layoutFrameId = null;
+        updateLayoutMetrics();
+      });
     };
 
     updateLayoutMetrics();
-    window.addEventListener('resize', updateLayoutMetrics);
+    window.addEventListener('resize', scheduleLayoutMetrics);
     window.addEventListener('scroll', clearRowHover, { capture: true, passive: true });
 
     let resizeObserver: ResizeObserver | null = null;
     if (typeof ResizeObserver !== 'undefined' && containerRef.current) {
-      resizeObserver = new ResizeObserver(() => {
-        updateLayoutMetrics();
-      });
+      resizeObserver = new ResizeObserver(scheduleLayoutMetrics);
       resizeObserver.observe(containerRef.current);
     }
 
     return () => {
-      window.removeEventListener('resize', updateLayoutMetrics);
+      if (layoutFrameId !== null) window.cancelAnimationFrame(layoutFrameId);
+      window.removeEventListener('resize', scheduleLayoutMetrics);
       window.removeEventListener('scroll', clearRowHover, true);
       resizeObserver?.disconnect();
     };
   }, [fitToViewport, rowHeight, rows.length, viewportBottomOffset]);
+
+  useEffect(() => () => cancelPendingFrame(hoverFrameRef), []);
 
   const entryLabelOffsetY = resolvedRowHeight * 1.5 * (isReversed ? -1 : 1) + resolvedRowHeight * 0.5;
   const isCompactRow = resolvedRowHeight <= 24;
@@ -539,11 +563,22 @@ export default function GitCommitLogTimeline({
           if (event.pointerType === 'touch') return;
           // Labels are translated into other rows. CSS :hover would highlight
           // their original ancestor, rather than the row under the pointer.
-          const y = event.clientY - event.currentTarget.getBoundingClientRect().top;
-          const index = Math.floor(y / resolvedRowHeight);
-          setHoveredRowIndex(index >= 0 && index < rows.length ? index : null);
+          // Measure at most once per frame and skip renders while the row is unchanged.
+          pendingHoverYRef.current = event.clientY;
+          if (hoverFrameRef.current !== null) return;
+          const container = event.currentTarget;
+          hoverFrameRef.current = window.requestAnimationFrame(() => {
+            hoverFrameRef.current = null;
+            const y = pendingHoverYRef.current - container.getBoundingClientRect().top;
+            const index = Math.floor(y / resolvedRowHeight);
+            const next = index >= 0 && index < rows.length ? index : null;
+            setHoveredRowIndex((prev) => (prev === next ? prev : next));
+          });
         }}
-        onPointerLeave={() => setHoveredRowIndex(null)}
+        onPointerLeave={() => {
+          cancelPendingFrame(hoverFrameRef);
+          setHoveredRowIndex(null);
+        }}
       >
       {rows.map((row, rowIndex) => {
         const clipId = `${clipBaseId}-row-clip-${rowIndex}`;

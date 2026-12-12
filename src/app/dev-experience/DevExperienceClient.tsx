@@ -1,15 +1,22 @@
 'use client';
 
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import dynamic from 'next/dynamic';
 import TechCategorySection from '@/components/dev-experience/TechCategorySection';
-import TechDetailView from '@/components/dev-experience/TechDetailView';
-import AllProjectsSection from '@/components/dev-experience/AllProjectsSection';
-import ProjectModal from '@/components/ui/ProjectModal';
 import PageHeading from '@/components/layout/PageHeading';
 import { useTechExperience } from '@/hooks/useTechExperience';
 import type { ProjectDetail, TechItem } from '@/types';
 import { useI18n } from '@/lib/i18n';
 import { getTabClasses } from '@/lib/theme/tokens';
+
+const TechDetailView = dynamic(() => import('@/components/dev-experience/TechDetailView'));
+const AllProjectsSection = dynamic(() => import('@/components/dev-experience/AllProjectsSection'));
+const ProjectModal = dynamic(() => import('@/components/ui/ProjectModal'), { ssr: false });
+
+// Warm lazily loaded chunks on hover/focus so the first tab switch/click renders without a download wait.
+const preloadAllProjectsSection = () => { void import('@/components/dev-experience/AllProjectsSection'); };
+const preloadTechDetailView = () => { void import('@/components/dev-experience/TechDetailView'); };
+const preloadProjectModal = () => { void import('@/components/ui/ProjectModal'); };
 
 type OverviewSection = 'technologies' | 'projects';
 
@@ -165,6 +172,8 @@ export default function DevExperienceClient({
                 className={getTabClasses(activeSection === 'projects')}
                 onClick={() => handleSectionChange('projects')}
                 onKeyDown={handleTabKeyDown}
+                onMouseEnter={preloadAllProjectsSection}
+                onFocus={preloadAllProjectsSection}
               >
                 {locale === 'en' ? 'Projects' : 'プロジェクト'}
               </button>
@@ -183,6 +192,8 @@ export default function DevExperienceClient({
               <section
                 className="min-w-0 space-y-5 overflow-visible"
                 aria-label={locale === 'en' ? 'Technology categories' : '技術カテゴリ一覧'}
+                onMouseEnter={preloadTechDetailView}
+                onFocus={preloadTechDetailView}
               >
                 <div className="space-y-4 sm:space-y-5">
                   <TechCategorySection
@@ -214,6 +225,8 @@ export default function DevExperienceClient({
               role="tabpanel"
               aria-labelledby="projects-tab"
               hidden={activeSection !== 'projects'}
+              onMouseEnter={preloadProjectModal}
+              onFocus={preloadProjectModal}
             >
               {/* Defer the unvisited tab, then retain it for fast, stateful revisits. */}
               {hasVisitedProjects && (
@@ -226,27 +239,31 @@ export default function DevExperienceClient({
             </div>
           </div>
         ) : (
-          <TechDetailView
-            backLabel={returnToProject ? (locale === 'en' ? `Back to ${returnToProject.project.name}` : `${returnToProject.project.name}に戻る`) : undefined}
-            tech={selectedTech}
-            projects={selectedTechProjects}
-            technologyCategories={techCategoryByName}
-            relatedFrameworks={relatedFrameworks}
-            relatedLanguages={relatedLanguages}
-            onBack={handleBackToOverview}
-            onProjectSelect={handleProjectSelect}
-            onRelatedTechSelect={handleTechSelect}
-          />
+          <div onMouseEnter={preloadProjectModal} onFocus={preloadProjectModal}>
+            <TechDetailView
+              backLabel={returnToProject ? (locale === 'en' ? `Back to ${returnToProject.project.name}` : `${returnToProject.project.name}に戻る`) : undefined}
+              tech={selectedTech}
+              projects={selectedTechProjects}
+              technologyCategories={techCategoryByName}
+              relatedFrameworks={relatedFrameworks}
+              relatedLanguages={relatedLanguages}
+              onBack={handleBackToOverview}
+              onProjectSelect={handleProjectSelect}
+              onRelatedTechSelect={handleTechSelect}
+            />
+          </div>
         )}
       </div>
 
-      <ProjectModal
-        project={selectedProject}
-        availableTechnologies={allTechItems.map(tech => tech.name)}
-        onTechnologySelect={handleProjectTechnologySelect}
-        isOpen={isProjectModalOpen}
-        onClose={handleCloseModal}
-      />
+      {isProjectModalOpen && selectedProject && (
+        <ProjectModal
+          project={selectedProject}
+          availableTechnologies={allTechItems.map(tech => tech.name)}
+          onTechnologySelect={handleProjectTechnologySelect}
+          isOpen={isProjectModalOpen}
+          onClose={handleCloseModal}
+        />
+      )}
     </>
   );
 }

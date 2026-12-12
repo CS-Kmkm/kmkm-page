@@ -1,14 +1,20 @@
 'use client';
 
-import { useState } from 'react';
+import { startTransition, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import TimelineView from '@/components/timeline/TimelineView';
-import ListView from '@/components/timeline/ListView';
 import ViewToggleButton, { type ViewMode } from '@/components/ui/ViewToggleButton';
-import EventDetailModal from '@/components/ui/EventDetailModal';
 import PageHeading from '@/components/layout/PageHeading';
 import type { EventEntry, ExtendedCareerEntry } from '@/types';
 import { useI18n } from '@/lib/i18n';
+
+const ListView = dynamic(() => import('@/components/timeline/ListView'));
+const EventDetailModal = dynamic(() => import('@/components/ui/EventDetailModal'), { ssr: false });
+
+// Warm lazily loaded chunks on hover/focus so the first switch/click renders without a download wait.
+const preloadListView = () => { void import('@/components/timeline/ListView'); };
+const preloadEventDetailModal = () => { void import('@/components/ui/EventDetailModal'); };
 
 const DEFAULT_VIEW_MODE: ViewMode = 'timeline';
 const DEFAULT_REVERSED_STATE = true;
@@ -32,7 +38,9 @@ function PageHeader({ viewMode, isReversed, onViewChange, onToggleReverse }: Pag
     <header className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
       <PageHeading className="flex-shrink-0">{pageTitle}</PageHeading>
       <div className="flex min-w-0 items-end justify-between gap-4 sm:ml-auto sm:justify-end">
-        <ViewToggleButton currentView={viewMode} onViewChange={onViewChange} />
+        <div className="contents" onMouseEnter={preloadListView} onFocus={preloadListView}>
+          <ViewToggleButton currentView={viewMode} onViewChange={onViewChange} />
+        </div>
         <div className="border-l border-gray-200 pl-4 dark:border-gray-700">
           <button
             onClick={onToggleReverse}
@@ -85,6 +93,8 @@ function ViewContent({
         role="tabpanel"
         aria-labelledby="career-list-tab"
         hidden={viewMode !== 'list'}
+        onMouseEnter={preloadEventDetailModal}
+        onFocus={preloadEventDetailModal}
       >
         {viewMode === 'list' && (
           <ListView
@@ -132,8 +142,9 @@ function useViewState(initialViewMode: ViewMode) {
     eventIndex,
     filteredEvents,
     isModalOpen,
-    changeViewMode: setViewMode,
-    toggleReverse: () => setIsReversed((current) => !current),
+    // Timeline/list switches re-render large trees; keep the triggering input responsive.
+    changeViewMode: (view: ViewMode) => startTransition(() => setViewMode(view)),
+    toggleReverse: () => startTransition(() => setIsReversed((current) => !current)),
     handleEventClick,
     handleCloseModal,
     handleNavigate,
@@ -162,14 +173,16 @@ export default function CareerPageClient({ careerEntries, events }: CareerPageCl
         onEventClick={viewState.handleEventClick}
       />
 
-      <EventDetailModal
-        isOpen={viewState.isModalOpen}
-        event={viewState.selectedEvent}
-        eventIndex={viewState.eventIndex}
-        filteredEvents={viewState.filteredEvents}
-        onClose={viewState.handleCloseModal}
-        onNavigate={viewState.handleNavigate}
-      />
+      {viewState.isModalOpen && viewState.selectedEvent && (
+        <EventDetailModal
+          isOpen={viewState.isModalOpen}
+          event={viewState.selectedEvent}
+          eventIndex={viewState.eventIndex}
+          filteredEvents={viewState.filteredEvents}
+          onClose={viewState.handleCloseModal}
+          onNavigate={viewState.handleNavigate}
+        />
+      )}
     </div>
   );
 }

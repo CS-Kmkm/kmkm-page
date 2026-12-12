@@ -27,6 +27,21 @@ export function getCurrentDate(now: Date = new Date()): string {
 }
 
 /**
+ * Format a date string as a short localized date (e.g. "Jan 5, 2025" / "2025年1月5日")
+ * @param dateString Date string parsable by Date
+ * @param locale Display locale
+ * @returns Localized short date string
+ */
+export function formatShortDate(dateString: string, locale: 'ja' | 'en'): string {
+  const date = new Date(dateString);
+  return date.toLocaleDateString(locale === 'en' ? 'en-US' : 'ja-JP', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+/**
  * Parse display date string safely
  * @param dateStr Date string in YYYY-MM-DD format
  * @returns Date object or null if parsing fails
