@@ -25,7 +25,6 @@
     "validate-data": "node scripts/validate-data.mjs"
   },
   "dependencies": {
-    "framer-motion": "^12.23.26",
     "next": "16.4.5",
     "react": "19.2.3",
     "react-dom": "19.2.3"
