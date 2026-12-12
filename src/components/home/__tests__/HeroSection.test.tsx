@@ -37,7 +37,7 @@ describe('HeroSection', () => {
 
     render(
       <LocaleProvider locale="en">
-        <HeroSection profile={profile} />
+        <HeroSection profile={profile} locale="en" />
       </LocaleProvider>,
     );
 

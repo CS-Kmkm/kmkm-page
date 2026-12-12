@@ -27,7 +27,7 @@ const laboratoryLinkEn: SocialLink = { ...laboratoryLink, username: 'Laboratory 
 function renderLinks(links: SocialLink[], locale: Locale) {
   return render(
     <LocaleProvider locale={locale}>
-      <SocialLinks socialLinks={links} showLabels />
+      <SocialLinks socialLinks={links} showLabels locale={locale} />
     </LocaleProvider>,
   );
 }

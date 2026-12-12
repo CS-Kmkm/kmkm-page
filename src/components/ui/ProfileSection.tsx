@@ -1,16 +1,16 @@
-'use client';
 import Image from 'next/image';
 import { ProfileSectionProps } from '@/types';
-import { useI18n } from '@/lib/i18n';
+import { getMessages } from '@/lib/i18n/messages';
 
 export default function ProfileSection({
   profile,
   showBio = true,
   showLocation = true,
   className = '',
+  locale = 'ja',
   children,
 }: ProfileSectionProps) {
-  const { messages } = useI18n();
+  const messages = getMessages(locale);
   const avatarSrc = profile.avatarUrl || '/images/avatar.jpg';
 
   return (

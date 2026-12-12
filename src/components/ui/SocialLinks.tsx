@@ -1,8 +1,5 @@
-'use client';
-
 import { SocialLinksProps, SocialLink } from '@/types';
-import { useI18n } from '@/lib/i18n';
-import type { Locale } from '@/lib/i18n';
+import { getMessages, type Locale } from '@/lib/i18n/messages';
 
 // Platform icon components
 const TwitterIcon = ({ className }: { className?: string }) => (
@@ -102,13 +99,15 @@ const platformConfig: Record<SocialLink['platform'], PlatformConfig> = {
 function SocialLinkItem({ 
   link, 
   showLabel, 
-  orientation 
+  orientation,
+  locale,
 }: { 
   link: SocialLink; 
   showLabel: boolean; 
   orientation: 'horizontal' | 'vertical';
+  locale: Locale;
 }) {
-  const { locale, messages } = useI18n();
+  const messages = getMessages(locale);
   const config = platformConfig[link.platform];
   const IconComponent = config.icon;
   const platformName = typeof config.name === 'string' ? config.name : config.name[locale];
@@ -148,9 +147,10 @@ export default function SocialLinks({
   socialLinks,
   showLabels = false,
   orientation = 'horizontal',
-  className = ''
+  className = '',
+  locale = 'ja',
 }: SocialLinksProps) {
-  const { messages } = useI18n();
+  const messages = getMessages(locale);
   if (!socialLinks || socialLinks.length === 0) {
     return null;
   }
@@ -173,6 +173,7 @@ export default function SocialLinks({
             link={link} 
             showLabel={showLabels} 
             orientation={orientation}
+            locale={locale}
           />
         </div>
       ))}
