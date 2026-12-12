@@ -6,51 +6,19 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { UpdatesListProps, UpdateItem } from '@/types';
-import { Modal } from './Modal';
 import { ListItem } from './ListItem';
 import { getUpdateCategoryConfig } from '@/lib/constants/categories';
 import { tokens } from '@/lib/theme/tokens';
-import LinkedPublicationTitles from './LinkedPublicationTitles';
 import { localizeHref, useI18n } from '@/lib/i18n';
+import { formatShortDate as formatDate } from '@/utils/dateUtils';
 
-function formatDate(dateString: string, locale: 'ja' | 'en'): string {
-  const date = new Date(dateString);
-  return date.toLocaleDateString(locale === 'en' ? 'en-US' : 'ja-JP', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric'
-  });
-}
+const UpdateModal = dynamic(() => import('./UpdateModal'), { ssr: false });
 
-function UpdateModal({ update, onClose, locale }: { update: UpdateItem | null; onClose: () => void; locale: 'ja' | 'en' }) {
-  if (!update) return null;
-
-  return (
-    <Modal
-      isOpen={!!update}
-      onClose={onClose}
-      title={update.title}
-      description={update.description}
-    >
-      {/* Date and Category */}
-      <div className="flex items-center gap-3 mb-4">
-        <time 
-          dateTime={update.date}
-          className={`text-sm ${tokens.text.muted} font-medium`}
-        >
-          {formatDate(update.date, locale)}
-        </time>
-      </div>
-
-      {/* Description */}
-      <div className={`${tokens.text.secondary} leading-relaxed whitespace-pre-line`}>
-        <LinkedPublicationTitles text={update.description} links={update.publicationLinks} />
-      </div>
-    </Modal>
-  );
-}
+// Warm the modal chunk on hover/focus so the first click opens it without a download wait.
+const preloadUpdateModal = () => { void import('./UpdateModal'); };
 
 export default function UpdatesList({ 
   updates, 
@@ -74,6 +42,7 @@ export default function UpdatesList({
   // Sort updates by date (newest first)
   const sortedUpdates = useMemo(() => [...updates]
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()), [updates]);
+  const hasUpdates = sortedUpdates.length > 0;
 
   const calculateAutoFitItems = useCallback(() => {
     if (!isAutoFitEnabled || sortedUpdates.length === 0) return;
@@ -132,29 +101,46 @@ export default function UpdatesList({
 
   useEffect(() => {
     if (!isAutoFitEnabled) return;
-
     calculateAutoFitItems();
+  }, [calculateAutoFitItems, isAutoFitEnabled, measurementLimit, sortedUpdates]);
 
-    const frameId = window.requestAnimationFrame(calculateAutoFitItems);
-    const resizeObserver = new ResizeObserver(calculateAutoFitItems);
+  useEffect(() => {
+    // The section and measurement nodes only mount once there is something to list,
+    // so re-attach the observer when updates go from empty to non-empty.
+    if (!isAutoFitEnabled || !hasUpdates) return;
+
+    let cancelled = false;
+    let frameId: number | null = null;
+    const scheduleCalculate = () => {
+      if (cancelled || frameId !== null) return;
+      frameId = window.requestAnimationFrame(() => {
+        frameId = null;
+        if (!cancelled) calculateAutoFitItems();
+      });
+    };
+
+    // The initial observation is coalesced into the same rAF as any other trigger,
+    // so it is cheap to keep and never drops a resize that lands before it.
+    const resizeObserver = new ResizeObserver(scheduleCalculate);
 
     if (sectionRef.current) resizeObserver.observe(sectionRef.current);
     if (measurementRef.current) resizeObserver.observe(measurementRef.current);
     if (moreMessageMeasureRef.current) resizeObserver.observe(moreMessageMeasureRef.current);
 
-    window.addEventListener('resize', calculateAutoFitItems);
-    window.addEventListener('orientationchange', calculateAutoFitItems);
-    document.fonts?.ready.then(calculateAutoFitItems).catch(() => undefined);
+    window.addEventListener('resize', scheduleCalculate);
+    window.addEventListener('orientationchange', scheduleCalculate);
+    document.fonts?.ready.then(scheduleCalculate).catch(() => undefined);
 
     return () => {
-      window.cancelAnimationFrame(frameId);
+      cancelled = true;
+      if (frameId !== null) window.cancelAnimationFrame(frameId);
       resizeObserver.disconnect();
-      window.removeEventListener('resize', calculateAutoFitItems);
-      window.removeEventListener('orientationchange', calculateAutoFitItems);
+      window.removeEventListener('resize', scheduleCalculate);
+      window.removeEventListener('orientationchange', scheduleCalculate);
     };
-  }, [calculateAutoFitItems, isAutoFitEnabled, measurementLimit, sortedUpdates]);
+  }, [calculateAutoFitItems, hasUpdates, isAutoFitEnabled]);
 
-  if (sortedUpdates.length === 0) {
+  if (!hasUpdates) {
     return (
       <div className={`text-center py-8 ${className}`}>
         <p className={tokens.text.muted}>{messages.noUpdatesAvailable}</p>
@@ -200,7 +186,12 @@ export default function UpdatesList({
             const categoryConfig = localizedCategory(update.category);
             
             return (
-              <div key={update.id} data-visible-update-item>
+              <div
+                key={update.id}
+                data-visible-update-item
+                onMouseEnter={preloadUpdateModal}
+                onFocus={preloadUpdateModal}
+              >
                 <ListItem
                   title={update.title}
                   className="p-1.5 sm:p-2"
@@ -289,11 +280,13 @@ export default function UpdatesList({
         )}
       </section>
 
-      <UpdateModal
-        update={selectedUpdate}
-        onClose={() => setSelectedUpdate(null)}
-        locale={locale}
-      />
+      {selectedUpdate && (
+        <UpdateModal
+          update={selectedUpdate}
+          onClose={() => setSelectedUpdate(null)}
+          locale={locale}
+        />
+      )}
     </>
   );
 }

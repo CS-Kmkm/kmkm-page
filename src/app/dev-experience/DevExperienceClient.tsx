@@ -1,11 +1,11 @@
 'use client';
 
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import AllProjectsSection from '@/components/dev-experience/AllProjectsSection';
 import TechCategorySection from '@/components/dev-experience/TechCategorySection';
 import TechDetailView from '@/components/dev-experience/TechDetailView';
-import AllProjectsSection from '@/components/dev-experience/AllProjectsSection';
-import ProjectModal from '@/components/ui/ProjectModal';
 import PageHeading from '@/components/layout/PageHeading';
+import ProjectModal from '@/components/ui/ProjectModal';
 import { useTechExperience } from '@/hooks/useTechExperience';
 import type { ProjectDetail, TechItem } from '@/types';
 import { useI18n } from '@/lib/i18n';
@@ -240,13 +240,15 @@ export default function DevExperienceClient({
         )}
       </div>
 
-      <ProjectModal
-        project={selectedProject}
-        availableTechnologies={allTechItems.map(tech => tech.name)}
-        onTechnologySelect={handleProjectTechnologySelect}
-        isOpen={isProjectModalOpen}
-        onClose={handleCloseModal}
-      />
+      {isProjectModalOpen && selectedProject && (
+        <ProjectModal
+          project={selectedProject}
+          availableTechnologies={allTechItems.map(tech => tech.name)}
+          onTechnologySelect={handleProjectTechnologySelect}
+          isOpen={isProjectModalOpen}
+          onClose={handleCloseModal}
+        />
+      )}
     </>
   );
 }

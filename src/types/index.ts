@@ -308,6 +308,7 @@ export interface SocialLinksProps {
   showLabels?: boolean;
   orientation?: 'horizontal' | 'vertical';
   className?: string;
+  locale?: 'ja' | 'en';
 }
 
 // Dev Experience component prop interfaces
